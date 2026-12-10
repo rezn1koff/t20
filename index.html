@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#173a2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="T20">
+<meta name="format-detection" content="telephone=no, date=no, address=no">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-512.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css">
+<title>T20 · Maintenance Tracker</title>
+<script>
+  try { if (localStorage.getItem("t20-theme-v1") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}
+</script>
+</head>
+<body>
+<header class="masthead">
+  <div class="logo">T20</div>
+  <div class="masthead-title">Maintenance Tracker</div>
+  <div class="masthead-actions">
+    <button id="test-mode" type="button" aria-pressed="false">Test</button>
+    <button id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark theme">Dark</button>
+  </div>
+</header>
+
+<main>
+<p id="test-banner" class="card focus" hidden><strong>Test mode</strong> · Try the whole workflow with a simulated clock. Test records are kept apart from your real log.</p>
+
+<!-- PLAN -->
+<section id="plan" aria-labelledby="plan-title">
+  <h1 id="plan-title">My plan</h1>
+  <p id="crew-name" class="pill" hidden></p>
+  <details id="crew-settings" class="card">
+    <summary>Crew setup</summary>
+    <form id="crew-setup">
+      <label>Crew name, setup code or personal link
+        <textarea name="setup" rows="3" required autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      </label>
+      <p class="muted small">Write your name exactly as it appears in the crew list of the Excel plan. With a setup code the app also calculates the time allowance.</p>
+      <button class="primary">Save setup</button>
+    </form>
+  </details>
+  <div class="card">
+    <label class="button primary file-button" id="import-label">Import Excel plan
+      <input id="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+    </label>
+    <p id="file-info" class="muted"></p>
+    <label for="search">Search by WEC or site</label>
+    <input id="search" type="search" placeholder="WEC or site" autocomplete="off" enterkeyhint="search">
+    <label for="turbine">Turbine</label>
+    <select id="turbine"></select>
+  </div>
+  <form id="start" class="card" hidden>
+    <h2>Work orders</h2>
+    <div id="orders"></div>
+    <p id="estimate" aria-live="polite"></p>
+    <p id="resume-remaining" class="muted" aria-live="polite" hidden></p>
+    <label>Override time allowance (hours)
+      <input name="override" type="text" inputmode="decimal" placeholder="Optional" autocomplete="off">
+    </label>
+    <button class="primary">Check in</button>
+  </form>
+  <details class="card">
+    <summary>Add a work order manually</summary>
+    <form id="manual">
+      <label>Site <input name="site" required autocomplete="off"></label>
+      <label>WEC <input name="wec" inputmode="numeric" pattern="[0-9]+" required autocomplete="off"></label>
+      <label>Model <input name="model" placeholder="E-82 E2" autocomplete="off"></label>
+      <label>Task <input name="task" placeholder="Grease maintenance" required autocomplete="off"></label>
+      <label>Order number <input name="number" inputmode="numeric" pattern="[0-9]+" required autocomplete="off"></label>
+      <button>Add to plan</button>
+    </form>
+  </details>
+</section>
+
+<!-- WORK -->
+<section id="visit" aria-labelledby="visit-title" hidden>
+  <h1 id="visit-title">Current visit</h1>
+  <p id="empty-visit" class="pill">Select a turbine in Plan and choose Check in.</p>
+  <div id="active" hidden>
+    <div class="card focus">
+      <h2 id="visit-name"></h2>
+      <p id="visit-start" class="muted"></p>
+      <div id="result" aria-live="polite"></div>
+      <button id="remaining" type="button" class="primary">Update time remaining</button>
+    </div>
+    <form id="simulate" class="card" hidden>
+      <h2>Simulate work time</h2>
+      <p id="simulated-time" aria-live="polite"></p>
+      <label>Minutes to add <input type="number" name="minutes" min="1" step="1" inputmode="numeric" value="60" required></label>
+      <button>Fast-forward</button>
+    </form>
+  </div>
+  <section class="card" aria-labelledby="standby-heading">
+    <h2 id="standby-heading">Standby</h2>
+    <p id="standby-status" role="status" hidden></p>
+    <form id="standby">
+      <label>Reason
+        <select name="reason" required>
+          <option value="weather">Weather</option>
+          <option value="customer">Customer responsibility</option>
+          <option value="mws">MWS responsibility</option>
+        </select>
+      </label>
+      <button id="standby-action">Start standby</button>
+    </form>
+    <form id="simulate-standby" hidden>
+      <p id="standby-simulated-time" aria-live="polite"></p>
+      <label>Standby minutes to add <input type="number" name="minutes" min="1" step="1" inputmode="numeric" value="60" required></label>
+      <button>Fast-forward standby</button>
+    </form>
+  </section>
+  <div id="active-details" hidden>
+    <form id="pause" class="card">
+      <h2>Break</h2>
+      <label class="check"><input type="checkbox" name="taken"> We took a 30-minute break at this turbine</label>
+      <p class="muted" id="break-note" hidden></p>
+      <button>Save break</button>
+    </form>
+    <details class="card">
+      <summary>Extra work</summary>
+      <ul id="extras" class="plain-list"></ul>
+      <form id="extra">
+        <label>Task <input name="task" required autocomplete="off"></label>
+        <label>Order number <input name="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
+        <label>Claimed crew time (hours) <input name="hours" inputmode="decimal" placeholder="2" required autocomplete="off"></label>
+        <button>Add extra work</button>
+      </form>
+    </details>
+    <form id="finish" class="card">
+      <h2>Check out</h2>
+      <p class="muted small">Progress at check-out, %</p>
+      <div id="progress"></div>
+      <button class="primary">Complete check-out</button>
+    </form>
+  </div>
+</section>
+
+<!-- HOURS -->
+<section id="hours" aria-labelledby="hours-day-heading" hidden>
+  <h1>Hours</h1>
+  <section class="card">
+    <h2 id="hours-day-heading" aria-live="polite">Daily diary</h2>
+    <div class="date-row">
+      <button id="hours-prev-day" type="button" aria-label="Previous day">‹</button>
+      <input id="hours-day" type="date" aria-label="Diary date">
+      <button id="hours-next-day" type="button" aria-label="Next day">›</button>
+    </div>
+    <button id="hours-today" type="button" class="link-button">Today</button>
+    <p id="hours-test-note" class="muted small" hidden>Test mode: test entries are shown.</p>
+
+    <form id="hours-form" class="divided">
+      <h3 id="hours-form-title">Log time</h3>
+      <label>Activity
+        <select name="activity" required><option value="">Select an activity</option></select>
+      </label>
+      <div class="field-pair">
+        <label>Start <select name="start" required><option value="">--:--</option></select></label>
+        <label>End <select name="end" required><option value="">--:--</option></select></label>
+      </div>
+      <p class="muted small" id="hours-overnight" hidden>End time is on the next day.</p>
+      <label>Turbine
+        <select name="turbine"></select>
+      </label>
+      <label id="hours-custom-wec" hidden>WEC <input name="wec" inputmode="numeric" pattern="[0-9]*" disabled autocomplete="off"></label>
+      <label>Turbine model <input name="model" maxlength="100" list="hours-models" placeholder="e.g. E-82 E2" autocomplete="off"></label>
+      <datalist id="hours-models">
+        <option value="E-40"><option value="E-44"><option value="E-48"><option value="E-53">
+        <option value="E-58"><option value="E-66"><option value="E-70"><option value="E-82">
+        <option value="E-82 E2"><option value="E-82 E3"><option value="E-82 E4"><option value="E-92">
+        <option value="E-101"><option value="E-115"><option value="E-126"><option value="E-141">
+        <option value="E-160"><option value="E-175">
+      </datalist>
+      <label>Order number <input name="order" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
+      <label id="hours-order-options" hidden>Matching order
+        <select id="hours-order-choice"></select>
+      </label>
+      <label>Description <input name="note" placeholder="e.g. Travel to turbine" autocomplete="off"></label>
+      <label id="hours-claimed-field" hidden>Claimed crew hours <input name="claimed" inputmode="decimal" placeholder="Optional" autocomplete="off"></label>
+      <button class="primary" type="submit" id="hours-submit">Add period</button>
+      <button id="hours-cancel" type="button" hidden>Cancel edit</button>
+    </form>
+
+    <section class="divided" aria-labelledby="hours-list-heading">
+      <h3 id="hours-list-heading">Entries</h3>
+      <div id="hours-entries"></div>
+      <p id="hours-summary" class="muted" aria-live="polite"></p>
+      <button id="hours-copy-text" class="primary" type="button">Copy day</button>
+      <textarea id="hours-message" rows="8" readonly hidden aria-label="Hours to copy"></textarea>
+    </section>
+  </section>
+</section>
+
+<!-- BONUS -->
+<section id="bonus" aria-labelledby="bonus-title" hidden>
+  <h1 id="bonus-title">Bonus</h1>
+  <p class="pill">Time allowance and work logged for each turbine and order.</p>
+  <div id="bonus-entries"></div>
+</section>
+
+<!-- LOG -->
+<section id="history" aria-labelledby="history-title" hidden>
+  <h1 id="history-title">Work log</h1>
+  <div class="card">
+    <h2>Backup</h2>
+    <p id="backup-age" class="muted"></p>
+    <p class="muted small">Your data is stored only on this phone. Save a backup regularly, e.g. to iCloud Drive or send it to yourself.</p>
+    <button id="backup-export" type="button" class="primary">Save backup</button>
+    <label class="button file-button">Restore from backup
+      <input id="backup-import" type="file" accept=".json,application/json">
+    </label>
+    <p id="backup-status" role="status" hidden></p>
+    <button id="export" type="button">Download log as CSV</button>
+  </div>
+  <section id="test-cleanup" class="card" hidden>
+    <h2>Test data</h2>
+    <button id="clear-tests" type="button">Clear test data</button>
+    <div id="clear-tests-confirm" class="confirm" hidden>
+      <p>Delete all test entries and stop all test timers? Your real log and settings are kept.</p>
+      <div class="actions">
+        <button id="cancel-clear-tests" type="button">Cancel</button>
+        <button id="confirm-clear-tests" type="button" class="danger">Delete test data</button>
+      </div>
+    </div>
+  </section>
+  <div id="entries"></div>
+</section>
+
+<section id="message" class="card" hidden>
+  <h2 id="message-title">WhatsApp message</h2>
+  <textarea id="message-text" aria-labelledby="message-title" readonly rows="7"></textarea>
+  <button id="copy" type="button" class="primary">Copy message</button>
+</section>
+</main>
+
+<p id="status" role="status" hidden></p>
+
+<nav class="tabbar" aria-label="Sections">
+  <button type="button" data-tab="plan">Plan</button>
+  <button type="button" data-tab="visit">Work<span class="tab-dot" id="visit-dot" hidden></span></button>
+  <button type="button" data-tab="hours">Hours</button>
+  <button type="button" data-tab="bonus">Bonus</button>
+  <button type="button" data-tab="history">Log<span class="tab-dot warning" id="log-dot" hidden></span></button>
+</nav>
+
+<script src="js/core.js"></script>
+<script src="js/bonus-core.js"></script>
+<script src="js/hours-core.js"></script>
+<script src="js/data.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/plan.js"></script>
+<script src="js/visit.js"></script>
+<script src="js/hours.js"></script>
+<script src="js/log.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
