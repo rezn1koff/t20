@@ -1,10 +1,10 @@
 ﻿// Offline support: keeps the app files on the phone.
 // IMPORTANT: change VERSION every time any app file changes, so phones pick up the update.
-const VERSION = "2026-12-11.2";
+const VERSION = "2026-12-11.3";
 const CACHE = "t20-" + VERSION;
 const FILES = [
   "./", "index.html", "manifest.json", "css/app.css",
-  "js/core.js", "js/bonus-core.js", "js/hours-core.js", "js/data.js", "js/ui.js",
+  "js/theme.js", "js/core.js", "js/bonus-core.js", "js/hours-core.js", "js/data.js", "js/ui.js",
   "js/plan.js", "js/visit.js", "js/hours.js", "js/log.js", "js/main.js",
   "vendor/xlsx.full.min.js", "icons/icon-512.png", "icons/apple-touch-icon.png", "img/landscape.webp"
 ];

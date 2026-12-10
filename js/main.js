@@ -3,27 +3,54 @@
 (function (T20) {
   const {ui} = T20;
   const {$} = ui;
-  const THEME_KEY = "t20-theme-v1";
+  const {theme} = T20;
+  const THEME_NAMES = {light: "light", dark: "dark", auto: "auto (dark after sunset)"};
+  const THEME_LETTERS = {light: "L", dark: "D", auto: "A"};
 
-  function setTheme(theme, persist = true) {
-    const dark = theme === "dark";
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  function renderTheme() {
+    const mode = theme.getMode();
+    const next = theme.MODES[(theme.MODES.indexOf(mode) + 1) % theme.MODES.length];
     const toggle = $("theme-toggle");
-    toggle.setAttribute("aria-pressed", String(dark));
-    toggle.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
-    toggle.textContent = dark ? "Light" : "Dark";
-    document.querySelector('meta[name="theme-color"]').content = dark ? "#0b130f" : "#173a2e";
-    if (persist) {
-      try {
-        localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
-      } catch {
-        // Theme stays until the app is closed.
-      }
-    }
+    toggle.textContent = THEME_LETTERS[mode];
+    toggle.dataset.mode = mode;
+    toggle.setAttribute("aria-label", "Theme: " + THEME_NAMES[mode] + ". Tap for " + THEME_NAMES[next]);
+    toggle.title = toggle.getAttribute("aria-label");
   }
 
-  setTheme(document.documentElement.dataset.theme, false);
-  $("theme-toggle").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  function sunText() {
+    const coords = theme.getCoords();
+    if (!coords) return "Auto theme: dark 19:00–07:00 (location not known).";
+    const sun = theme.sunTimes(new Date(), coords.lat, coords.lon);
+    if (sun.polar) return "Auto theme: " + (sun.polar === "night" ? "polar night, dark all day." : "midnight sun, light all day.");
+    const hm = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    return "Auto theme: light " + hm(sun.rise) + "–" + hm(sun.set) + ", dark otherwise.";
+  }
+
+  // Asks for the location once per switch to auto, to know local sunrise/sunset. Kept only on this phone.
+  function locate() {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition((position) => {
+      theme.saveCoords(position.coords.latitude, position.coords.longitude);
+      if (theme.getMode() !== "auto") return;
+      theme.apply();
+      ui.status(sunText());
+    }, () => {}, {enableHighAccuracy: false, timeout: 15000, maximumAge: 6 * 3600 * 1000});
+  }
+
+  renderTheme();
+  $("theme-toggle").onclick = () => {
+    const mode = theme.MODES[(theme.MODES.indexOf(theme.getMode()) + 1) % theme.MODES.length];
+    theme.setMode(mode);
+    renderTheme();
+    if (mode === "auto") {
+      ui.status(sunText());
+      locate();
+    }
+  };
+  // In auto mode, follow sunset/sunrise while the app stays open.
+  const refreshTheme = () => { if (theme.getMode() === "auto") theme.apply(); };
+  setInterval(refreshTheme, 60 * 1000);
+  document.addEventListener("visibilitychange", refreshTheme);
 
   function renderMode() {
     const test = Boolean(ui.state.testMode);

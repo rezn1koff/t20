@@ -14,9 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="css/app.css">
 <title>T20 · Maintenance Tracker</title>
-<script>
-  try { if (localStorage.getItem("t20-theme-v1") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}
-</script>
+<script src="js/theme.js"></script>
 </head>
 <body>
 <header class="masthead">
@@ -24,7 +22,7 @@
   <div class="masthead-title">Maintenance Tracker</div>
   <div class="masthead-actions">
     <button id="test-mode" type="button" aria-pressed="false">Test</button>
-    <button id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark theme">Dark</button>
+    <button id="theme-toggle" type="button" aria-label="Theme: light. Tap for dark">L</button>
   </div>
 </header>
 
