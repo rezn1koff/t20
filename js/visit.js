@@ -13,7 +13,7 @@
     const time = core.visitTime(visit);
     const standby = ui.runningStandbyMinutes(time);
     const value = core.totals(visit, time, standby);
-    const group = ui.currentBonus(visit, time, standby).groups.find(item => item.active);
+    const group = ui.currentBonus(visit, time, standby).find(item => item.active);
     const spentOnStandby = (visit.standbyMinutes ?? 0) + standby;
     const remaining = group ? group.remaining : value.remaining;
     const worked = group ? group.worked : value.worked;

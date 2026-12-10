@@ -118,7 +118,7 @@
     const standby = active ? currentStandby() : null;
     const runningRange = standby && standby.wec === active.wec && standby.start >= active.start &&
       standby.start < end ? {start: standby.start, end} : undefined;
-    return T20.bonus.groups(currentHistory(), currentHourEntries(), plan, state.crewProfile,
+    return T20.bonus.groups(currentHistory(), plan, state.crewProfile,
       active, end, runningStandby, runningRange);
   }
 

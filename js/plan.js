@@ -109,7 +109,7 @@
     select.replaceChildren(new Option(matches.length ? "Select a turbine" : "No turbines found", ""));
     select.disabled = !matches.length;
     for (const [wec, orders] of matches) {
-      select.add(new Option([wec, core.siteFor(orders)].filter(Boolean).join(" · ") + " (" + orders.length + ")", wec));
+      select.add(new Option([wec, core.siteFor(orders), core.workCodes(orders)].filter(Boolean).join(" · "), wec));
     }
     if (matches.some(([wec]) => wec === picked)) select.value = picked;
     else if (matches.length === 1) select.value = matches[0][0];
@@ -162,7 +162,7 @@
     const start = ui.nextVisitStart();
     const candidate = {wec: picked, site: core.siteFor(orders), orders, base: value,
       baseOverride: Boolean(override), start, pause: 0, extras: []};
-    const group = ui.currentBonus(candidate, start).groups.find(item => item.active);
+    const group = ui.currentBonus(candidate, start).find(item => item.active);
     if (!group || group.visits.length < 2) return;
     preview.textContent = core.remainingLabel(group.remaining) + " · Previous work: " + core.duration(group.worked);
     preview.hidden = false;

@@ -192,26 +192,17 @@
     container.replaceChildren();
     const active = ui.currentVisit();
     const end = active ? core.visitTime(active) : undefined;
-    const {groups, unassigned} = ui.currentBonus(active, end, active ? ui.runningStandbyMinutes(end) : 0);
-    if (!groups.length) container.append(el("p", "Time logged against turbine orders will appear here.", "pill"));
+    const groups = ui.currentBonus(active, end, active ? ui.runningStandbyMinutes(end) : 0);
+    if (!groups.length) container.append(el("p", "Check-ins and check-outs will appear here.", "pill"));
     for (const group of groups) {
       const card = el("article", "", "card" + (group.active ? " focus" : ""));
+      const visits = group.visits.length;
       card.append(el("h2", [group.site, group.wec].filter(Boolean).join(" · ")),
-        el("p", group.active ? "Active visit" : "Logged work", "muted"),
+        el("p", (group.active ? "Active visit" : "Completed") + (visits > 1 ? " · " + visits + " visits" : ""), "muted"),
         el("p", [...group.orders.values()].map(order => core.titleFor(order.task) + " (" + order.number + ")").join(" · ")),
         el("strong", core.remainingLabel(group.remaining), group.remaining !== null && group.remaining < 0 ? "over" : ""),
-        el("p", "Work: " + core.duration(group.worked) + " · Claimed extra: " + core.duration(group.extras) +
+        el("p", "Work: " + core.duration(group.worked) + " · Extra work: " + core.duration(group.extras) +
           (group.base === null ? "" : " · Base allowance: " + core.duration(group.base))));
-      container.append(card);
-    }
-    if (unassigned.length) {
-      const card = el("article", "", "card");
-      card.append(el("h2", "Unassigned hours"),
-        el("p", "Add a WEC and a matching order to these Hours entries to count them here.", "muted"));
-      for (const row of unassigned) {
-        card.append(el("p", [new Date(row.start).toLocaleDateString("en-GB"), row.wec, row.order,
-          row.note, core.duration(core.elapsedMinutes(row.start, row.end))].filter(Boolean).join(" · ")));
-      }
       container.append(card);
     }
   }

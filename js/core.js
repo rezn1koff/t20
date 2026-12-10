@@ -169,6 +169,8 @@
   }
 
   // Crew time allowance in minutes, or null when a rate is missing.
+  // Man-hours from the rate table, plus the lift (service hoist) hours only when the plan has a hoist order
+  // among the selected ones (older turbines such as E-40 have no hoist), divided by the crew size.
   function estimate(orders, profile) {
     let total = 0;
     let lift = false;
@@ -182,7 +184,6 @@
       const hours = profile.rates[modelKey(order.model)]?.[type];
       if (hours === undefined) return null;
       total += hours;
-      if (type === TASK.MASTER || type === TASK.FOUR_YEAR) lift = true;
     }
     if (lift && !profile.liftHours) return null;
     const minutes = Math.round((total + (lift ? profile.liftHours : 0)) * 60 / profile.crewSize);
@@ -237,6 +238,13 @@
     return Number.isSafeInteger(minutes) && minutes > 0 ? minutes : null;
   }
 
+  // Short codes of the maintenance kinds on a turbine, e.g. "M+G". The hoist is left out on purpose.
+  const workCodeOrder = [[TASK.MASTER, "M"], [TASK.FOUR_YEAR, "4Y"], [TASK.GREASE, "G"], [TASK.WIND, "W"]];
+  function workCodes(orders) {
+    const types = new Set((orders ?? []).map(order => taskType(order.task)));
+    return workCodeOrder.filter(([type]) => types.has(type)).map(([, code]) => code).join("+");
+  }
+
   function siteFor(orders) {
     return (orders ?? []).find(order => order.site && !isPlaceholderSite(order.site))?.site || "";
   }
@@ -285,6 +293,6 @@
     clean, taskKind, taskType, titleFor, isPlaceholderSite, crewKey, crewMatcher,
     parseCrewSetup, crewSetupFromFragment, crewSetupFromInput,
     fillColor, planOrders, modelKey, estimate, visitTime, elapsedMinutes, totals, messageFor,
-    duration, remainingLabel, hoursToMinutes, siteFor, historyKey, historyCsv
+    duration, remainingLabel, hoursToMinutes, workCodes, siteFor, historyKey, historyCsv
   };
 })(window.T20 = window.T20 || {});

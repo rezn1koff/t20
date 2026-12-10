@@ -1,6 +1,6 @@
-// Offline support: keeps the app files on the phone.
+﻿// Offline support: keeps the app files on the phone.
 // IMPORTANT: change VERSION every time any app file changes, so phones pick up the update.
-const VERSION = "2026-12-10.1";
+const VERSION = "2026-12-11.2";
 const CACHE = "t20-" + VERSION;
 const FILES = [
   "./", "index.html", "manifest.json", "css/app.css",
