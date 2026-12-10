@@ -1,0 +1,228 @@
+"use strict";
+// Log tab (history, CSV, backup, test cleanup) and Bonus tab.
+(function (T20) {
+  const {core, ui, data} = T20;
+  const {$, el} = ui;
+  let deletingKey = null;
+  const BACKUP_REMINDER_DAYS = 7;
+
+  function rangeLabel(entry) {
+    const start = new Date(entry.start);
+    const end = new Date(entry.end);
+    const endText = start.toDateString() === end.toDateString()
+      ? end.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"})
+      : end.toLocaleString("en-GB", {dateStyle: "short", timeStyle: "short"});
+    return start.toLocaleString("en-GB", {dateStyle: "short", timeStyle: "short"}) + " – " + endText;
+  }
+
+  // ---- history ----
+  function deleteEntry(key) {
+    const state = ui.state;
+    const entry = state.history.find(item => core.historyKey(item) === key);
+    if (!entry) return;
+    const next = {...state, history: state.history.filter(item => core.historyKey(item) !== key)};
+    // A deleted standby no longer reduces the work time of the visit it happened in.
+    if (entry.type === "standby" && entry.wec) {
+      const minutes = core.elapsedMinutes(entry.start, entry.end);
+      const subtract = visit => {
+        if (!visit?.standbyMinutes || visit.type === "standby" || Boolean(visit.test) !== Boolean(entry.test) ||
+            visit.wec !== entry.wec || visit.site !== entry.site ||
+            visit.start > entry.start || (visit.end !== undefined && visit.end < entry.end)) return visit;
+        return {...visit, standbyMinutes: Math.max(0, visit.standbyMinutes - minutes)};
+      };
+      next.history = next.history.map(subtract);
+      const activeKey = entry.test ? "testActive" : "active";
+      if (next[activeKey]) next[activeKey] = subtract(next[activeKey]);
+    }
+    if (!ui.save(next)) return;
+    deletingKey = null;
+    ui.renderAll();
+    ui.status("Log entry deleted.");
+  }
+
+  function entryActions(card, key) {
+    const actions = el("div", "", "actions");
+    if (deletingKey === key) {
+      const confirm = el("div", "", "confirm");
+      confirm.append(el("p", "Delete this log entry?"));
+      actions.append(ui.button("Cancel", () => { deletingKey = null; renderHistory(); }),
+        ui.button("Delete entry", () => deleteEntry(key), "danger"));
+      confirm.append(actions);
+      card.append(confirm);
+      return actions;
+    }
+    actions.append(ui.button("Delete", () => { deletingKey = key; renderHistory(); }, "small-button danger"));
+    card.append(actions);
+    return actions;
+  }
+
+  function renderHistory() {
+    const state = ui.state;
+    $("test-cleanup").hidden = !state.testMode;
+    $("clear-tests").disabled = !hasTestData();
+    if ($("clear-tests").disabled) $("clear-tests-confirm").hidden = true;
+    const entries = ui.currentHistory();
+    $("export").disabled = !entries.length;
+    $("entries").replaceChildren();
+    if (!entries.length) {
+      $("entries").append(el("p", state.testMode ? "Completed test visits and standby will appear here."
+        : "Completed visits and standby will appear here.", "pill"));
+    }
+    for (const entry of entries) {
+      const key = core.historyKey(entry);
+      const card = el("article", "", "card");
+      const prefix = entry.test ? "Test · " : "";
+      if (entry.type === "standby") {
+        card.append(el("h2", prefix + "Standby · " + core.standbyReasons[entry.reason]),
+          el("p", rangeLabel(entry), "muted"),
+          el("p", "Duration: " + core.duration(core.elapsedMinutes(entry.start, entry.end))));
+        if (entry.site) card.append(el("p", entry.site + " · " + entry.wec));
+      } else {
+        const time = core.totals(entry);
+        card.append(el("h2", prefix + entry.site + " · " + entry.wec),
+          el("p", rangeLabel(entry), "muted"),
+          el("p", entry.orders.map(order => core.titleFor(order.task) + " " + order.final + "%").join(" · ")),
+          el("p", "Work: " + core.duration(time.worked) + " · Allowance: " + core.duration(time.limit)),
+          el("p", "Break: " + core.duration(entry.pause) + " · Standby: " + core.duration(entry.standbyMinutes ?? 0)),
+          el("strong", core.remainingLabel(time.remaining), time.remaining < 0 ? "over" : ""));
+      }
+      const actions = entryActions(card, key);
+      if (entry.type !== "standby" && deletingKey !== key) {
+        actions.prepend(ui.button("Check-out message", () => {
+          ui.showMessage(core.messageFor(entry, true));
+          $("message").scrollIntoView({block: "nearest", behavior: "smooth"});
+        }, "small-button"));
+      }
+      $("entries").append(card);
+    }
+    renderBackupAge();
+  }
+
+  $("export").onclick = async () => {
+    const entries = ui.currentHistory();
+    if (!entries.length) return;
+    const name = (ui.state.testMode ? "T20-test-log-" : "T20-work-log-") + new Date().toISOString().slice(0, 10) + ".csv";
+    await ui.saveFile(name, "text/csv", core.historyCsv(entries, ui.state.testMode));
+  };
+
+  // ---- test data ----
+  function hasTestData() {
+    const state = ui.state;
+    return Boolean(state.testActive || state.testStandby || state.testHourActive ||
+      state.history.some(entry => entry.test) || state.hourEntries.some(entry => entry.test));
+  }
+
+  $("clear-tests").onclick = () => {
+    if (!ui.state.testMode || !hasTestData()) return;
+    $("clear-tests-confirm").hidden = false;
+  };
+  $("cancel-clear-tests").onclick = () => { $("clear-tests-confirm").hidden = true; };
+  $("confirm-clear-tests").onclick = () => {
+    const state = ui.state;
+    if (!state.testMode) return;
+    const next = {...state, history: state.history.filter(entry => !entry.test),
+      hourEntries: state.hourEntries.filter(entry => !entry.test),
+      testActive: null, testStandby: null, testHourActive: null};
+    if (!ui.save(next)) return;
+    $("clear-tests-confirm").hidden = true;
+    ui.renderAll();
+    ui.status("Test data cleared.");
+  };
+
+  // ---- backup ----
+  function backupReport(message, error = false) {
+    $("backup-status").textContent = message;
+    $("backup-status").hidden = !message;
+    $("backup-status").toggleAttribute("data-error", error);
+  }
+
+  function hasRealData() {
+    const state = ui.state;
+    return state.history.some(entry => !entry.test) || state.hourEntries.some(entry => !entry.test);
+  }
+
+  function renderBackupAge() {
+    const last = ui.readMeta().lastBackup;
+    const node = $("backup-age");
+    if (!last) {
+      node.textContent = hasRealData() ? "No backup saved from this phone yet." : "";
+    } else {
+      const days = Math.floor((Date.now() - last) / 86400000);
+      node.textContent = "Last backup: " + new Date(last).toLocaleDateString("en-GB") +
+        (days >= 1 ? " (" + days + (days === 1 ? " day" : " days") + " ago)" : " (today)");
+    }
+    const overdue = hasRealData() && (!last || Date.now() - last > BACKUP_REMINDER_DAYS * 86400000);
+    node.classList.toggle("warning", overdue);
+    $("log-dot")?.toggleAttribute("hidden", !overdue);
+  }
+
+  $("backup-export").onclick = async () => {
+    try {
+      const text = data.exportBackup(ui.state);
+      const name = "T20-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+      const result = await ui.saveFile(name, "application/json", text);
+      if (result === "cancelled") return backupReport("Backup not saved.");
+      ui.writeMeta({lastBackup: Date.now()});
+      backupReport(result === "shared" ? "Backup created. Make sure you saved or sent it." : "Backup downloaded.");
+      renderBackupAge();
+    } catch (error) {
+      backupReport("Could not create a backup. " + error.message, true);
+    }
+  };
+
+  $("backup-import").onchange = async event => {
+    const input = event.target;
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      const next = data.importBackup(ui.state, await file.text());
+      if (!ui.save(next)) return backupReport("Could not save the backup on this phone. Your data was kept.", true);
+      ui.renderAll();
+      backupReport("Backup restored. Existing records were kept and missing ones were added.");
+    } catch (error) {
+      backupReport(error.message, true);
+    } finally {
+      input.value = "";
+    }
+  };
+
+  // ---- bonus ----
+  function renderBonus() {
+    const container = $("bonus-entries");
+    container.replaceChildren();
+    const active = ui.currentVisit();
+    const end = active ? core.visitTime(active) : undefined;
+    const {groups, unassigned} = ui.currentBonus(active, end, active ? ui.runningStandbyMinutes(end) : 0);
+    if (!groups.length) container.append(el("p", "Time logged against turbine orders will appear here.", "pill"));
+    for (const group of groups) {
+      const card = el("article", "", "card" + (group.active ? " focus" : ""));
+      card.append(el("h2", [group.site, group.wec].filter(Boolean).join(" · ")),
+        el("p", group.active ? "Active visit" : "Logged work", "muted"),
+        el("p", [...group.orders.values()].map(order => core.titleFor(order.task) + " (" + order.number + ")").join(" · ")),
+        el("strong", core.remainingLabel(group.remaining), group.remaining !== null && group.remaining < 0 ? "over" : ""),
+        el("p", "Work: " + core.duration(group.worked) + " · Claimed extra: " + core.duration(group.extras) +
+          (group.base === null ? "" : " · Base allowance: " + core.duration(group.base))));
+      container.append(card);
+    }
+    if (unassigned.length) {
+      const card = el("article", "", "card");
+      card.append(el("h2", "Unassigned hours"),
+        el("p", "Add a WEC and a matching order to these Hours entries to count them here.", "muted"));
+      for (const row of unassigned) {
+        card.append(el("p", [new Date(row.start).toLocaleDateString("en-GB"), row.wec, row.order,
+          row.note, core.duration(core.elapsedMinutes(row.start, row.end))].filter(Boolean).join(" · ")));
+      }
+      container.append(card);
+    }
+  }
+
+  ui.onRender(() => {
+    renderHistory();
+    renderBonus();
+  });
+  ui.onTab("history", () => {
+    deletingKey = null;
+    renderHistory();
+  });
+  ui.onTab("bonus", renderBonus);
+})(window.T20 = window.T20 || {});
