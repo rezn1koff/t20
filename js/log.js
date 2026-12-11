@@ -16,6 +16,12 @@
     return start.toLocaleString("en-GB", {dateStyle: "short", timeStyle: "short"}) + " – " + endText;
   }
 
+  // Bonus group of `entry` counting only visits that started no later than it (running total).
+  function runningGroup(entry, entries) {
+    const upTo = entries.filter(item => item.type === "standby" ? item.start < entry.end : item.start <= entry.start);
+    return T20.bonus.groups(upTo, [], ui.state.crewProfile).find(group => group.visits.includes(entry)) ?? null;
+  }
+
   // ---- history ----
   function deleteEntry(key) {
     const state = ui.state;
@@ -112,13 +118,21 @@
           el("p", "Duration: " + core.duration(core.elapsedMinutes(entry.start, entry.end))));
         if (entry.site) card.append(el("p", entry.site + " · " + entry.wec));
       } else {
-        const time = core.totals(entry);
+        // Same totals as the Bonus tab: all visits on these orders up to and including this one.
+        const group = runningGroup(entry, entries);
+        const own = core.totals(entry);
+        const visits = group ? group.visits.length : 1;
+        const worked = group ? group.worked : own.worked;
+        const limit = group ? group.limit : own.limit;
+        const remaining = group ? group.remaining : own.remaining;
         card.append(el("h2", prefix + entry.site + " · " + entry.wec),
           el("p", rangeLabel(entry), "muted"),
-          el("p", entry.orders.map(order => core.titleFor(order.task) + " " + order.final + "%").join(" · ")),
-          el("p", "Work: " + core.duration(time.worked) + " · Allowance: " + core.duration(time.limit)),
-          el("p", "Break: " + core.duration(entry.pause) + " · Standby: " + core.duration(entry.standbyMinutes ?? 0)),
-          el("strong", core.remainingLabel(time.remaining), time.remaining < 0 ? "over" : ""));
+          el("p", [...entry.orders, ...entry.extras].map(order => core.titleFor(order.task) + " " + order.final + "%").join(" · ")),
+          el("p", (visits > 1 ? "This visit: " : "Work: ") + core.duration(own.worked) +
+            " · Break: " + core.duration(entry.pause) + " · Standby: " + core.duration(entry.standbyMinutes ?? 0)));
+        if (visits > 1) card.append(el("p", "All " + visits + " visits on these orders: " + core.duration(worked) + " work"));
+        card.append(el("p", "Allowance: " + (limit === null ? "review" : core.duration(limit))),
+          el("strong", core.remainingLabel(remaining), remaining !== null && remaining < 0 ? "over" : ""));
       }
       const actions = entryActions(card, key);
       if (entry.type !== "standby" && deletingKey !== key) {
