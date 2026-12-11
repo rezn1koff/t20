@@ -288,7 +288,24 @@
     return "﻿" + rows.map(row => row.map(csvCell).join(";")).join("\r\n");
   }
 
+  // Checks the times of a closed (or closing) visit. `others`: the rest of the history.
+  // Returns an error message, or "" when the times are fine.
+  function visitTimesError(visit, others, now = Date.now()) {
+    if (!Number.isFinite(visit.start) || !Number.isFinite(visit.end)) return "Enter the check-in and check-out date and time.";
+    if (visit.end <= visit.start) return "Check-out must be after check-in.";
+    if (!visit.test && visit.end > now + 60000) return "Check-out cannot be in the future.";
+    if (visit.end - visit.start > 24 * 3600000) return "A visit cannot be longer than 24 hours. Check the dates.";
+    if (visit.pause + (visit.standbyMinutes ?? 0) > elapsedMinutes(visit.start, visit.end)) {
+      return "Break and standby are longer than the visit. Check the times or untick the break.";
+    }
+    const clash = others.find(other => other.type !== "standby" && Boolean(other.test) === Boolean(visit.test) &&
+      other.start < visit.end && visit.start < other.end);
+    if (clash) return "These times overlap another visit (" + clash.site + " · " + clash.wec + ").";
+    return "";
+  }
+
   T20.core = {
+    visitTimesError,
     TASK, PLAN_IMPORT_VERSION, BREAK_MINUTES, standbyReasons,
     clean, taskKind, taskType, titleFor, isPlaceholderSite, crewKey, crewMatcher,
     parseCrewSetup, crewSetupFromFragment, crewSetupFromInput,

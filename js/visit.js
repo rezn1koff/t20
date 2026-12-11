@@ -137,7 +137,7 @@
   $("finish").onsubmit = event => {
     event.preventDefault();
     const active = ui.currentVisit();
-    if (!active) return;
+    if (!active || !$("checkout-confirm").hidden) return;
     if (ui.currentStandby()) return ui.status("End standby before checking out.", true);
     const pause = readPause(active);
     const end = core.visitTime(active);
@@ -147,14 +147,41 @@
     const percentages = [...$("progress").querySelectorAll("input")].map(input => Number(input.value));
     const orders = active.orders.map((order, index) => ({...order, final: percentages[index]}));
     const extras = active.extras.map((order, index) => ({...order, final: percentages[orders.length + index]}));
-    const visit = {...active, pause, end, orders, extras};
-    const state = ui.state;
-    if (!ui.save({...state, [ui.visitKey()]: null, history: [visit, ...state.history]})) return;
-    ui.renderAll();
-    ui.tab("history");
-    ui.showMessage(core.messageFor(visit, true));
-    ui.status(visit.test ? "Test check-out saved." : "Check-out saved. Copy the message below.");
+    showCheckoutConfirm({...active, pause, end, orders, extras});
   };
+
+  // "Is everything correct?" step: times can still be changed (e.g. a forgotten check-out).
+  function showCheckoutConfirm(draft) {
+    const box = $("checkout-confirm");
+    $("finish-submit").hidden = true;
+    box.hidden = false;
+    box.replaceChildren(T20.visitEdit.editor(draft, {
+      title: "Is everything correct?",
+      question: "Change the time if you checked out later than you left the turbine.",
+      saveLabel: "Yes, save check-out",
+      onCancel: hideCheckoutConfirm,
+      onSave: visit => {
+        if (!ui.currentVisit()) {
+          hideCheckoutConfirm();
+          return ui.status("This visit is already closed.", true);
+        }
+        const state = ui.state;
+        if (!ui.save({...state, [ui.visitKey()]: null, history: [visit, ...state.history]})) return;
+        hideCheckoutConfirm();
+        ui.renderAll();
+        ui.tab("history");
+        ui.showMessage(core.messageFor(visit, true));
+        ui.status(visit.test ? "Test check-out saved." : "Check-out saved. Copy the message below.");
+      }
+    }));
+    box.scrollIntoView({block: "nearest", behavior: "smooth"});
+  }
+
+  function hideCheckoutConfirm() {
+    $("checkout-confirm").hidden = true;
+    $("checkout-confirm").replaceChildren();
+    $("finish-submit").hidden = false;
+  }
 
   // ---- standby ----
   function renderStandby() {
@@ -172,7 +199,7 @@
     const simulate = $("simulate-standby");
     simulate.hidden = !standby?.test || Boolean(visit);
     if (!simulate.hidden) $("standby-simulated-time").textContent = "Simulated standby: " + core.duration(standby.simulatedMinutes);
-    $("finish").querySelector("button").disabled = Boolean(standby);
+    $("finish-submit").disabled = Boolean(standby);
   }
 
   $("standby").onsubmit = event => {
@@ -231,6 +258,7 @@
     $("empty-visit").hidden = Boolean(active);
     $("visit-dot").hidden = !active && !ui.currentStandby();
     $("result").replaceChildren();
+    hideCheckoutConfirm();
     if (!active) {
       $("progress").replaceChildren();
       resetExtra();

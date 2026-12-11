@@ -4,6 +4,7 @@
   const {core, ui, data} = T20;
   const {$, el} = ui;
   let deletingKey = null;
+  let editingKey = null;
   const BACKUP_REMINDER_DAYS = 7;
 
   function rangeLabel(entry) {
@@ -40,6 +41,25 @@
     ui.status("Log entry deleted.");
   }
 
+  // ---- edit a saved visit (times, break, %) ----
+  function saveEdit(key, updated) {
+    const state = ui.state;
+    if (!state.history.some(item => core.historyKey(item) === key)) return ui.status("This log entry no longer exists.", true);
+    const history = state.history.map(item => core.historyKey(item) === key ? updated : item);
+    if (!ui.save({...state, history})) return;
+    editingKey = null;
+    ui.renderAll();
+    ui.status("Visit updated. Bonus recalculated.");
+  }
+
+  function openEditor(key) {
+    editingKey = key;
+    deletingKey = null;
+    renderHistory();
+    const card = [...$("entries").children].find(node => node.dataset.key === key);
+    card?.scrollIntoView({block: "start", behavior: "smooth"});
+  }
+
   function entryActions(card, key) {
     const actions = el("div", "", "actions");
     if (deletingKey === key) {
@@ -71,6 +91,20 @@
     for (const entry of entries) {
       const key = core.historyKey(entry);
       const card = el("article", "", "card");
+      card.dataset.key = key;
+      if (editingKey === key && entry.type !== "standby") {
+        card.classList.add("focus");
+        card.append(el("h2", (entry.test ? "Test · " : "") + entry.site + " · " + entry.wec),
+          T20.visitEdit.editor(entry, {
+            title: "Edit visit",
+            editPercent: true,
+            saveLabel: "Save changes",
+            onCancel: () => { editingKey = null; renderHistory(); },
+            onSave: updated => saveEdit(key, updated)
+          }));
+        $("entries").append(card);
+        continue;
+      }
       const prefix = entry.test ? "Test · " : "";
       if (entry.type === "standby") {
         card.append(el("h2", prefix + "Standby · " + core.standbyReasons[entry.reason]),
@@ -88,6 +122,9 @@
       }
       const actions = entryActions(card, key);
       if (entry.type !== "standby" && deletingKey !== key) {
+        const edit = ui.button("Edit", () => openEditor(key), "small-button");
+        edit.dataset.role = "edit";
+        actions.prepend(edit);
         actions.prepend(ui.button("Check-out message", () => {
           ui.showMessage(core.messageFor(entry, true));
           $("message").scrollIntoView({block: "nearest", behavior: "smooth"});
@@ -203,6 +240,22 @@
         el("strong", core.remainingLabel(group.remaining), group.remaining !== null && group.remaining < 0 ? "over" : ""),
         el("p", "Work: " + core.duration(group.worked) + " · Extra work: " + core.duration(group.extras) +
           (group.base === null ? "" : " · Base allowance: " + core.duration(group.base))));
+      // Each saved visit of the group, with Edit to fix its times.
+      const list = el("ul", "", "plain-list bonus-visits");
+      for (const visit of [...group.visits].sort((a, b) => a.start - b.start)) {
+        const item = el("li", (visit.active ? "Now: " + new Date(visit.start).toLocaleString("en-GB",
+          {dateStyle: "short", timeStyle: "short"}) + " – running" : rangeLabel(visit)));
+        if (!visit.active) {
+          const edit = ui.button("Edit", () => {
+            ui.tab("history");
+            openEditor(core.historyKey(visit));
+          }, "small-button");
+          edit.dataset.role = "edit";
+          item.append(edit);
+        }
+        list.append(item);
+      }
+      card.append(list);
       container.append(card);
     }
   }
@@ -213,6 +266,7 @@
   });
   ui.onTab("history", () => {
     deletingKey = null;
+    editingKey = null;
     renderHistory();
   });
   ui.onTab("bonus", renderBonus);

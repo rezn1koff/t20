@@ -226,6 +226,16 @@ summary + * { margin-top: 6px; }
 .confirm { margin-top: 8px; padding: 10px; border: 1px solid #ebc7be; border-radius: 11px; background: var(--danger-bg); }
 .confirm p { margin: 0 0 4px; font-weight: 650; }
 #backup-status[data-error] { color: var(--danger); }
+
+/* ---- visit editor (check-out confirmation, Edit in Log/Bonus) ---- */
+#checkout-confirm { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--edge); }
+.visit-edit h3 { margin-top: 8px; }
+.visit-edit input[type="datetime-local"] { min-width: 0; }
+.visit-edit .check { margin-top: 8px; }
+.visit-edit-summary { margin: 10px 0 4px; font-weight: 600; }
+.visit-edit-error { margin: 4px 0; color: var(--danger); font-weight: 600; }
+.visit-edit-question { margin: 4px 0; color: var(--muted); font-size: .9rem; }
+.bonus-visits { margin-top: 8px; font-size: .9rem; }
 #entries article h2 { font-size: 17px; }
 
 /* ---- status toast ---- */
