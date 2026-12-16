@@ -190,8 +190,27 @@
     return Number.isSafeInteger(minutes) ? minutes : null;
   }
 
+  // All stored times are wall-clock times: "07:00" is kept as 07:00 UTC and always shown as 07:00,
+  // whatever time zone the phone is in later. Read them with UTC methods only.
+  function wallNow(now = new Date()) {
+    return now.getTime() - now.getTimezoneOffset() * 60000;
+  }
+
+  // Wall-clock time of a real moment in a given time zone (used to convert data from older versions).
+  const zoneFormats = new Map();
+  function wallTime(moment, zone) {
+    if (!zoneFormats.has(zone)) {
+      zoneFormats.set(zone, new Intl.DateTimeFormat("en-US", {timeZone: zone, hourCycle: "h23",
+        year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric"}));
+    }
+    const parts = Object.fromEntries(zoneFormats.get(zone).formatToParts(new Date(moment))
+      .map(part => [part.type, Number(part.value)]));
+    const shown = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour % 24, parts.minute, parts.second);
+    return moment + (shown - (moment - (((moment % 1000) + 1000) % 1000)));
+  }
+
   // Test visits run on a simulated clock.
-  function visitTime(visit, now = Date.now()) {
+  function visitTime(visit, now = wallNow()) {
     return visit.test ? visit.start + visit.simulatedMinutes * 60000 : now;
   }
 
@@ -266,8 +285,8 @@
     if (testMode) rows[0].push("Mode");
     rows[0].push("Activity", "Standby reason", "Standby duration min", "Standby deducted min");
     for (const entry of entries) {
-      const start = new Date(entry.start).toISOString();
-      const end = new Date(entry.end).toISOString();
+      const start = new Date(entry.start).toISOString().slice(0, 16).replace("T", " ");
+      const end = new Date(entry.end).toISOString().slice(0, 16).replace("T", " ");
       let row;
       let activity;
       if (entry.type === "standby") {
@@ -290,7 +309,7 @@
 
   // Checks the times of a closed (or closing) visit. `others`: the rest of the history.
   // Returns an error message, or "" when the times are fine.
-  function visitTimesError(visit, others, now = Date.now()) {
+  function visitTimesError(visit, others, now = wallNow()) {
     if (!Number.isFinite(visit.start) || !Number.isFinite(visit.end)) return "Enter the check-in and check-out date and time.";
     if (visit.end <= visit.start) return "Check-out must be after check-in.";
     if (!visit.test && visit.end > now + 60000) return "Check-out cannot be in the future.";
@@ -309,7 +328,7 @@
     TASK, PLAN_IMPORT_VERSION, BREAK_MINUTES, standbyReasons,
     clean, taskKind, taskType, titleFor, isPlaceholderSite, crewKey, crewMatcher,
     parseCrewSetup, crewSetupFromFragment, crewSetupFromInput,
-    fillColor, planOrders, modelKey, estimate, visitTime, elapsedMinutes, totals, messageFor,
+    fillColor, planOrders, modelKey, estimate, wallNow, wallTime, visitTime, elapsedMinutes, totals, messageFor,
     duration, remainingLabel, hoursToMinutes, workCodes, siteFor, historyKey, historyCsv
   };
 })(window.T20 = window.T20 || {});

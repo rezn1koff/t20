@@ -14,16 +14,37 @@
   const dangerousKeys = new Set(["__proto__", "prototype", "constructor"]);
   const invalidMessage = "This is not a valid T20 backup. Choose a JSON file exported from T20.";
 
+  // Times are stored as wall-clock values (core.wallNow) since this marker. Older data held real
+  // moments shown in the phone's current time zone; it was all made in Germany/Denmark, so it is
+  // converted with that time zone once.
+  const CLOCK = "wall";
+  const LEGACY_ZONE = "Europe/Berlin";
+
   function emptyState() {
     return {plan: [], manual: [], file: "", history: [], hourEntries: [], active: null, standby: null,
-      testActive: null, testStandby: null, testMode: false};
+      testActive: null, testStandby: null, testMode: false, clock: CLOCK};
+  }
+
+  function toWall(value) {
+    const shift = item => {
+      if (!item || typeof item !== "object") return item;
+      const next = {...item};
+      for (const key of ["start", "end"]) {
+        if (Number.isSafeInteger(next[key])) next[key] = T20.core.wallTime(next[key], LEGACY_ZONE);
+      }
+      return next;
+    };
+    const next = {...value, clock: CLOCK};
+    for (const key of ["history", "hourEntries"]) if (Array.isArray(next[key])) next[key] = next[key].map(shift);
+    for (const key of activeKeys) if (next[key]) next[key] = shift(next[key]);
+    return next;
   }
 
   // Loose repair for data read from this browser: fills missing lists, never throws.
   function normalizeState(value) {
     const base = emptyState();
     if (!value || typeof value !== "object" || Array.isArray(value)) return base;
-    const next = {...base, ...value};
+    const next = {...base, ...(value.clock === CLOCK ? value : toWall(value))};
     for (const key of ["plan", "manual", "history", "hourEntries"]) if (!Array.isArray(next[key])) next[key] = [];
     if (typeof next.file !== "string") next.file = "";
     next.testMode = Boolean(next.testMode);
@@ -207,6 +228,10 @@
       hourEntries: list(data.hourEntries ?? [], item => hour(item, true)),
       testMode: mode(data.testMode)
     };
+    if (data.clock !== undefined) {
+      if (data.clock !== CLOCK) invalid();
+      result.clock = CLOCK;
+    }
     if (data.planOwner !== undefined) result.planOwner = string(data.planOwner);
     if (data.planImportVersion !== undefined) result.planImportVersion = integer(data.planImportVersion);
     if (data.crewProfile != null) result.crewProfile = profile(data.crewProfile);
@@ -299,7 +324,8 @@
       invalid();
     }
     if (envelope.app !== BACKUP_APP || envelope.version !== BACKUP_VERSION) invalid();
-    return merge(state, snapshot(envelope.state));
+    const incoming = snapshot(envelope.state);
+    return merge(state, incoming.clock === CLOCK ? incoming : toWall(incoming));
   }
 
   T20.data = {STORAGE_KEY, emptyState, normalizeState, snapshot, exportBackup, importBackup};

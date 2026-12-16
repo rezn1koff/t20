@@ -194,7 +194,7 @@
     $("standby-action").classList.toggle("primary", Boolean(standby));
     const detail = $("standby-status");
     detail.textContent = standby ? "Running since " + new Date(standby.start).toLocaleString("en-GB",
-      {dateStyle: "short", timeStyle: "short"}) + (standby.site ? " · " + standby.site + " · " + standby.wec : "") : "";
+      {dateStyle: "short", timeStyle: "short", timeZone: "UTC"}) + (standby.site ? " · " + standby.site + " · " + standby.wec : "") : "";
     detail.hidden = !standby;
     const simulate = $("simulate-standby");
     simulate.hidden = !standby?.test || Boolean(visit);
@@ -267,7 +267,7 @@
     }
     $("visit-name").textContent = active.site + " · " + active.wec;
     $("visit-start").textContent = (active.test ? "Test visit · started " : "Checked in ") +
-      new Date(active.start).toLocaleString("en-GB", {dateStyle: "short", timeStyle: "short"});
+      new Date(active.start).toLocaleString("en-GB", {dateStyle: "short", timeStyle: "short", timeZone: "UTC"});
     $("simulate").hidden = !active.test;
     if (active.test) $("simulated-time").textContent = "Simulated time: " + core.duration(active.simulatedMinutes);
     $("pause").elements.taken.checked = active.pause > 0;

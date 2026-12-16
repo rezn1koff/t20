@@ -11,7 +11,7 @@
 
   const clock = () => {
     const running = ui.currentVisit() ?? ui.currentStandby();
-    return running ? core.visitTime(running) : Date.now();
+    return running ? core.visitTime(running) : core.wallNow();
   };
   const selectedDay = () => $("hours-day").value;
   const currentItem = () => H.byValue.get(fields.activity.value);
@@ -414,9 +414,9 @@
     updateOrderChoices();
     showOvernight();
     $("hours-test-note").hidden = !mode;
-    const day = new Date(selectedDay() + "T12:00");
+    const day = new Date(selectedDay() + "T12:00Z");
     $("hours-day-heading").textContent = Number.isFinite(day.getTime())
-      ? day.toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long"}) : "Select a date";
+      ? day.toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"}) : "Select a date";
     const rows = H.dayReport(selectedDay(), ui.currentHourEntries(), knownOrderIndex()) ?? [];
     const host = $("hours-entries");
     host.replaceChildren();
@@ -452,9 +452,7 @@
   }
 
   function moveDay(offset) {
-    const date = new Date(selectedDay() + "T12:00");
-    date.setDate(date.getDate() + offset);
-    selectDay(date.getTime());
+    selectDay(new Date(selectedDay() + "T12:00Z").getTime() + offset * 86400000);
   }
 
   populateStatic();
@@ -487,7 +485,7 @@
     suggestModel();
   };
   fields.model.oninput = () => { delete fields.model.dataset.suggested; };
-  $("hours-day").onchange = () => selectDay(new Date(selectedDay() + "T12:00").getTime());
+  $("hours-day").onchange = () => selectDay(new Date(selectedDay() + "T12:00Z").getTime());
   $("hours-prev-day").onclick = () => moveDay(-1);
   $("hours-next-day").onclick = () => moveDay(1);
   $("hours-today").onclick = () => selectDay(clock());

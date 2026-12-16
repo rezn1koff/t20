@@ -8,12 +8,13 @@
   const BACKUP_REMINDER_DAYS = 7;
 
   function rangeLabel(entry) {
+    // Times are wall-clock values (see core.wallNow): show them in UTC so they never shift.
     const start = new Date(entry.start);
     const end = new Date(entry.end);
-    const endText = start.toDateString() === end.toDateString()
-      ? end.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"})
-      : end.toLocaleString("en-GB", {dateStyle: "short", timeStyle: "short"});
-    return start.toLocaleString("en-GB", {dateStyle: "short", timeStyle: "short"}) + " – " + endText;
+    const endText = start.toISOString().slice(0, 10) === end.toISOString().slice(0, 10)
+      ? end.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit", timeZone: "UTC"})
+      : end.toLocaleString("en-GB", {dateStyle: "short", timeStyle: "short", timeZone: "UTC"});
+    return start.toLocaleString("en-GB", {dateStyle: "short", timeStyle: "short", timeZone: "UTC"}) + " – " + endText;
   }
 
   // Bonus group of `entry` counting only visits that started no later than it (running total).
@@ -258,7 +259,7 @@
       const list = el("ul", "", "plain-list bonus-visits");
       for (const visit of [...group.visits].sort((a, b) => a.start - b.start)) {
         const item = el("li", (visit.active ? "Now: " + new Date(visit.start).toLocaleString("en-GB",
-          {dateStyle: "short", timeStyle: "short"}) + " – running" : rangeLabel(visit)));
+          {dateStyle: "short", timeStyle: "short", timeZone: "UTC"}) + " – running" : rangeLabel(visit)));
         if (!visit.active) {
           const edit = ui.button("Edit", () => {
             ui.tab("history");

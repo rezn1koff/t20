@@ -5,20 +5,16 @@
   const {core, ui} = T20;
   const {el} = ui;
 
-  const pad = number => String(number).padStart(2, "0");
-
-  // Milliseconds → value of <input type="datetime-local"> in local time.
+  // Wall-clock milliseconds (see core.wallNow) ↔ value of <input type="datetime-local">.
   function toInput(ms) {
-    const date = new Date(ms);
-    return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
-      "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
+    return new Date(ms).toISOString().slice(0, 16);
   }
 
   function fromInput(value) {
     const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value || "");
     if (!match) return NaN;
     const [, y, m, d, h, min] = match.map(Number);
-    return new Date(y, m - 1, d, h, min).getTime();
+    return Date.UTC(y, m - 1, d, h, min);
   }
 
   function timeField(label, ms, name) {

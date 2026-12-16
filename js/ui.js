@@ -124,7 +124,7 @@
 
   // Start time for a new visit; test visits continue after the last test record.
   function nextVisitStart() {
-    const now = Date.now();
+    const now = core.wallNow();
     if (!state.testMode) return now;
     return currentHistory().reduce((latest, entry) => Math.max(latest, entry.end), now);
   }

@@ -44,32 +44,29 @@
 
   const maintenanceKindOf = task => maintenanceKinds.get(taskType(task ?? ""));
 
+  // Times are wall-clock values (see core.wallNow): read and build them in UTC only.
   function dateKey(value) {
-    const date = new Date(value);
-    return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-      .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, "0")).join("-");
+    return new Date(value).toISOString().slice(0, 10);
   }
 
   function timeLabel(value) {
-    const date = new Date(value);
-    return String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0");
+    return new Date(value).toISOString().slice(11, 16);
   }
 
   function nextDay(value) {
-    const date = new Date(value);
-    date.setDate(date.getDate() + 1);
-    return date.setHours(0, 0, 0, 0);
+    return (Math.floor(value / 86400000) + 1) * 86400000;
   }
 
   function dayStart(day) {
-    return new Date(day + "T00:00").getTime();
+    return /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(day + "T00:00Z").getTime() : NaN;
   }
 
   // "End" before "Start" means the period ends on the next day.
   function period(day, startValue, endValue) {
-    const start = timeSet.has(startValue) ? new Date(day + "T" + startValue).getTime() : NaN;
-    let end = timeSet.has(endValue) ? new Date(day + "T" + endValue).getTime() : NaN;
-    if (end < start) end = new Date(dateKey(nextDay(start)) + "T" + endValue).getTime();
+    const at = value => timeSet.has(value) ? new Date(day + "T" + value + "Z").getTime() : NaN;
+    const start = at(startValue);
+    let end = at(endValue);
+    if (end < start) end += 86400000;
     return {start, end};
   }
 
