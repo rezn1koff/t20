@@ -325,7 +325,8 @@ summary + * { margin-top: 6px; }
 .viewer-bar button { width: auto; flex: none; }
 .viewer-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 650; font-size: .9rem; }
 .viewer-page, .viewer-zoom { flex: none; font-size: .8rem; color: var(--muted); }
-.viewer-pages { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px); }
+.viewer-pages { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px); }
+.viewer-content { width: max-content; min-width: 100%; }
 .viewer-page-box { margin: 0 auto 8px; background: #fff; box-shadow: 0 2px 8px #0005; }
 .viewer-page-box canvas { display: block; width: 100%; height: 100%; }
 .viewer-message { color: #fff; text-align: center; margin-top: 40px; }
