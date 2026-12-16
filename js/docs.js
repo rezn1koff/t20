@@ -33,13 +33,24 @@
       let result;
       const request = action(tx.objectStore(store));
       if (request) request.onsuccess = () => { result = request.result; };
+      const failure = fallback => {
+        const error = request?.error ?? tx.error;
+        return error ? new Error(fallback + " (" + error.name + (error.message ? ": " + error.message : "") + ")")
+          : new Error(fallback);
+      };
       tx.oncomplete = () => resolve(result);
-      tx.onerror = () => reject(tx.error ?? new Error("Storage error."));
-      tx.onabort = () => reject(tx.error ?? new Error("Not enough space on the phone for the instructions."));
+      tx.onerror = () => reject(failure("Storage error."));
+      tx.onabort = () => reject(failure("Storage error."));
     });
   }
 
-  const getFile = path => run("files", "readonly", store => store.get(path));
+  // Files are stored as ArrayBuffer: iPhone (WebKit) fails to store slices of a picked file as Blob.
+  async function getFile(path) {
+    const value = await run("files", "readonly", store => store.get(path));
+    if (value == null || value instanceof Blob) return value ?? null;
+    const extension = path.split(".").pop().toLowerCase();
+    return new Blob([value], {type: TYPES[extension] ?? "application/octet-stream"});
+  }
 
   async function loadIndex() {
     try {
@@ -77,22 +88,45 @@
       if (estimate?.quota && estimate.quota - estimate.usage + used < total) {
         ui.status("The phone may not have enough free space (" + dc.sizeLabel(total) + " needed). Trying anyway…", true);
       }
-      // Replace what is stored: the new file is the full set.
-      await run("meta", "readwrite", store => store.delete("index"));
-      await run("files", "readwrite", store => store.clear());
+      // The new file is the full set. Loading the same file again after a break continues where it stopped.
+      const packId = pack.created + "/" + file.size;
+      const partial = await run("meta", "readonly", store => store.get("partial"));
+      let have = new Set();
+      if (partial === packId) {
+        have = new Set(await run("files", "readonly", store => store.getAllKeys()));
+      } else {
+        await run("meta", "readwrite", store => store.delete("index"));
+        await run("files", "readwrite", store => store.clear());
+        await run("meta", "readwrite", store => store.put(packId, "partial"));
+      }
       index = null;
       const stored = [];
       let done = 0;
-      for (const item of pack.files) {
-        const extension = item.path.split(".").pop().toLowerCase();
-        const blob = file.slice(item.start, item.start + item.size, TYPES[extension] ?? "application/octet-stream");
-        progress("Loading instructions… " + (stored.length + 1) + " / " + pack.files.length, done / total);
-        await run("files", "readwrite", store => store.put(blob, item.path));
+      for (const [number, item] of pack.files.entries()) {
+        progress("Loading instructions… " + (number + 1) + " / " + pack.files.length, done / total);
+        if (!have.has(item.path)) {
+          const data = await file.slice(item.start, item.start + item.size).arrayBuffer();
+          for (let attempt = 1; ; attempt++) {
+            try {
+              await run("files", "readwrite", store => store.put(data, item.path));
+              break;
+            } catch (error) {
+              if (attempt >= 3) {
+                const estimate = await navigator.storage?.estimate?.().catch(() => null);
+                const space = estimate?.quota ? " Used " + dc.sizeLabel(estimate.usage) + " of " + dc.sizeLabel(estimate.quota) + "." : "";
+                throw new Error("Stopped at file " + (number + 1) + " (" + dc.title(item.path) + "). " + error.message + space +
+                  " Load the same file again to continue.");
+              }
+              await new Promise(resolve => setTimeout(resolve, 500));
+            }
+          }
+        }
         stored.push({path: item.path, size: item.size});
         done += item.size;
       }
       index = {created: pack.created, loaded: Date.now(), files: stored};
       await run("meta", "readwrite", store => store.put(index, "index"));
+      await run("meta", "readwrite", store => store.delete("partial"));
       progress(null);
       folder = "";
       render();
@@ -118,7 +152,7 @@
   $("docs-remove-cancel").onclick = () => { $("docs-remove-confirm").hidden = true; };
   $("docs-remove-yes").onclick = async () => {
     try {
-      await run("meta", "readwrite", store => store.delete("index"));
+      await run("meta", "readwrite", store => store.clear());
       await run("files", "readwrite", store => store.clear());
       index = null;
       $("docs-remove-confirm").hidden = true;

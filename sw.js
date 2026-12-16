@@ -1,6 +1,6 @@
 ﻿// Offline support: keeps the app files on the phone.
 // IMPORTANT: change VERSION every time any app file changes, so phones pick up the update.
-const VERSION = "2026-12-16.1";
+const VERSION = "2026-12-16.3";
 const CACHE = "t20-" + VERSION;
 const FILES = [
   "./", "index.html", "manifest.json", "css/app.css",
@@ -12,7 +12,10 @@ const FILES = [
 const urls = new Set(FILES.map(file => new URL(file, self.registration.scope).href));
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: "reload" skips the browser's HTTP cache, so a new version never saves an older copy of a file.
+  event.waitUntil(caches.open(CACHE)
+    .then(cache => cache.addAll(FILES.map(file => new Request(file, {cache: "reload"}))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", event => {
