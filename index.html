@@ -87,6 +87,7 @@
       <div id="result" aria-live="polite"></div>
       <button id="remaining" type="button" class="primary">Update time remaining</button>
     </div>
+    <div id="visit-docs" class="card" hidden></div>
     <form id="simulate" class="card" hidden>
       <h2>Simulate work time</h2>
       <p id="simulated-time" aria-live="polite"></p>
@@ -202,6 +203,43 @@
   <div id="bonus-entries"></div>
 </section>
 
+<!-- DOCS -->
+<section id="docs" aria-labelledby="docs-title" hidden>
+  <h1 id="docs-title">Instructions</h1>
+  <div id="docs-empty" class="card">
+    <p>Enercon instructions are kept only on this phone and work without internet.</p>
+    <p class="muted small">Copy the <strong>.t20docs</strong> file made on the computer to the phone (e.g. Google Drive or iCloud Drive), then load it here. It takes a few minutes.</p>
+    <label class="button primary file-button" id="docs-empty-label">Load instructions file
+      <input id="docs-empty-file" type="file">
+    </label>
+  </div>
+  <div id="docs-browser" class="card" hidden>
+    <input id="docs-search" type="search" placeholder="Search, e.g. yaw brake or E-70" aria-label="Search instructions" autocomplete="off">
+    <div id="docs-crumbs" class="crumbs"></div>
+    <div id="docs-list"></div>
+  </div>
+  <div id="docs-progress" class="card" hidden>
+    <p id="docs-progress-text" aria-live="polite"></p>
+    <progress id="docs-progress-bar" max="1" value="0"></progress>
+    <p class="muted small">Keep the app open until it is finished.</p>
+  </div>
+  <details class="card" id="docs-settings">
+    <summary>Instructions on this phone</summary>
+    <p id="docs-info" class="muted"></p>
+    <label class="button file-button" id="docs-import-label">Load instructions file
+      <input id="docs-file" type="file">
+    </label>
+    <button id="docs-remove" type="button" class="danger">Remove instructions from this phone</button>
+    <div id="docs-remove-confirm" class="confirm" hidden>
+      <p>Remove all instructions from this phone? Your hours and log are not affected.</p>
+      <div class="actions">
+        <button id="docs-remove-cancel" type="button">Cancel</button>
+        <button id="docs-remove-yes" type="button" class="danger">Remove</button>
+      </div>
+    </div>
+  </details>
+</section>
+
 <!-- LOG -->
 <section id="history" aria-labelledby="history-title" hidden>
   <h1 id="history-title">Work log</h1>
@@ -244,6 +282,7 @@
   <button type="button" data-tab="visit">Work<span class="tab-dot" id="visit-dot" hidden></span></button>
   <button type="button" data-tab="hours">Hours</button>
   <button type="button" data-tab="bonus">Bonus</button>
+  <button type="button" data-tab="docs">Docs</button>
   <button type="button" data-tab="history">Log<span class="tab-dot warning" id="log-dot" hidden></span></button>
 </nav>
 
@@ -257,6 +296,9 @@
 <script src="js/visit.js"></script>
 <script src="js/hours.js"></script>
 <script src="js/log.js"></script>
+<script src="js/docs-core.js"></script>
+<script src="js/docs.js"></script>
+<script src="js/pdf-viewer.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

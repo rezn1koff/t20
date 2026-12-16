@@ -75,7 +75,7 @@
   ui.renderAll();
   T20.plan.applyCrewLink();
   // "#tab=hours" opens a tab directly (handy as a bookmark).
-  const requested = location.hash.match(/^#tab=(plan|visit|hours|bonus|history)$/)?.[1];
+  const requested = location.hash.match(/^#tab=(plan|visit|hours|bonus|docs|history)$/)?.[1];
   ui.tab(requested || (ui.currentVisit() || ui.currentStandby() ? "visit" : "plan"));
 
   // Ask Safari to keep the data (helps against clean-up of rarely used sites).

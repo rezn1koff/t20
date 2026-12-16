@@ -224,7 +224,7 @@
 
   function tab(name) {
     selectedTab = name;
-    for (const id of ["plan", "visit", "hours", "bonus", "history"]) $(id).hidden = id !== name;
+    for (const id of ["plan", "visit", "hours", "bonus", "docs", "history"]) $(id).hidden = id !== name;
     for (const node of document.querySelectorAll("[data-tab]")) {
       if (node.dataset.tab === name) node.setAttribute("aria-current", "page");
       else node.removeAttribute("aria-current");
